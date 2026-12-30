@@ -702,7 +702,7 @@ const tls = (() => {
   return {
     on: true, key: r.key, cert: r.cert,
     method: r.method, trusted: r.trusted,
-    caInstalled: r.caInstalled, caRoot: r.caRoot,
+    caInstalled: r.caInstalled,
   };
 })();
 
@@ -937,7 +937,6 @@ server.listen(PORT, () => {
       line('');
       line('               mkcert\'s CA is not trusted yet. One command, needs your password:');
       line('                 mkcert -install');
-      if (tls.caRoot) line('               For phones, install: ' + tls.caRoot + '/rootCA.pem');
     } else if (!tls.trusted) {
       line('               Browsers warn once per device; tap through to continue.');
       if (tls.method.startsWith('TLS_CERT')) {
@@ -946,8 +945,6 @@ server.listen(PORT, () => {
         line('               To remove the warning: brew install mkcert && mkcert -install,');
         line('               then delete .certs/ and restart.');
       }
-    } else if (tls.caRoot) {
-      line('               For phones, install: ' + tls.caRoot + '/rootCA.pem');
     }
   } else {
     console.log('');
