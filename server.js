@@ -940,8 +940,12 @@ server.listen(PORT, () => {
       if (tls.caRoot) line('               For phones, install: ' + tls.caRoot + '/rootCA.pem');
     } else if (!tls.trusted) {
       line('               Browsers warn once per device; tap through to continue.');
-      line('               To remove the warning: brew install mkcert && mkcert -install,');
-      line('               then delete .certs/ and restart.');
+      if (tls.method.startsWith('TLS_CERT')) {
+        line('               Nothing trusts the certificate you supplied.');
+      } else {
+        line('               To remove the warning: brew install mkcert && mkcert -install,');
+        line('               then delete .certs/ and restart.');
+      }
     } else if (tls.caRoot) {
       line('               For phones, install: ' + tls.caRoot + '/rootCA.pem');
     }

@@ -128,11 +128,16 @@ function ensureCert(dir, addresses) {
   const envKey = process.env.TLS_KEY;
   if (envCert && envKey) {
     try {
+      // Ask, don't assume: a supplied certificate is just as likely to be
+      // self-signed as issued by a CA anything trusts.
+      const checked = trustedHere(envCert);
       return {
         key: fs.readFileSync(envKey),
         cert: fs.readFileSync(envCert),
         method: 'TLS_CERT/TLS_KEY',
-        trusted: true,
+        trusted: checked === null ? true : checked,
+        caInstalled: null,
+        caRoot: null,
       };
     } catch (e) {
       return { error: 'Could not read TLS_CERT/TLS_KEY: ' + e.message };
