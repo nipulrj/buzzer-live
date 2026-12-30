@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Buzzer">
+<title>Buzzer</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<!-- ------------------------------------------------------- join screen -- -->
+<section id="joinScreen" class="wrap narrow" style="padding-top: 7vh;">
+  <div class="stack" style="gap: 20px;">
+    <div style="text-align: center;">
+      <div style="font-size: 3rem; line-height: 1;">🔔</div>
+      <h1 style="font-size: 1.7rem; margin-top: 6px;">Join the buzzer</h1>
+      <p class="muted" style="margin: 6px 0 0; font-size: 0.92rem;">Room <span class="mono" id="joinCode" style="font-weight: 800; letter-spacing: 0.15em;">—</span></p>
+    </div>
+
+    <div class="card stack">
+      <div class="field">
+        <label for="name">Your name</label>
+        <input class="input" id="name" maxlength="24" autocomplete="nickname" placeholder="Sam" enterkeyhint="next">
+      </div>
+      <div class="field">
+        <label for="phone">Phone number</label>
+        <input class="input mono" id="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="07700 900123" enterkeyhint="go">
+        <span class="faint" style="font-size: 0.78rem;">
+          Used only to recognise you if your phone drops out, so your score survives. Never sent anywhere, never verified.
+        </span>
+      </div>
+      <button class="btn primary big block" id="joinBtn">Join</button>
+      <p class="faint" style="margin: 0; font-size: 0.78rem; text-align: center;">
+        Tapping Join also turns on sound for this tab.
+      </p>
+    </div>
+
+    <div class="card stack" id="roomPick">
+      <div class="field">
+        <label for="roomCode">Room code</label>
+        <input class="input mono" id="roomCode" maxlength="6" autocapitalize="characters" spellcheck="false"
+               style="text-transform: uppercase; letter-spacing: 0.3em; text-align: center; font-size: 1.3rem;">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ------------------------------------------------------ buzzer screen -- -->
+<section id="playScreen" class="play-shell hide">
+
+  <div class="topbar">
+    <div class="grow" style="min-width: 0;">
+      <div class="who ellipsis" id="meName">—</div>
+      <div class="sub row" style="gap: 7px;">
+        <span class="dot" id="liveDot"></span>
+        <span id="meSub">connecting…</span>
+      </div>
+    </div>
+    <div style="text-align: right;">
+      <div class="mono" style="font-size: 1.5rem; font-weight: 800;" id="meScore">0</div>
+      <div class="sub">score</div>
+    </div>
+    <button class="btn sm ghost" id="openSettings" aria-label="Settings" style="font-size: 1.2rem;">⚙</button>
+  </div>
+
+  <div id="teamBadge" class="pill hide" style="align-self: flex-start;"></div>
+
+  <div class="buzzer-area">
+    <button id="buzzer" data-state="idle" aria-live="polite">WAIT</button>
+    <div class="verdict">
+      <div class="big" id="verdictBig"></div>
+      <div class="small" id="verdictSmall">Waiting for the host to arm the buzzer.</div>
+    </div>
+  </div>
+
+  <div class="row spread" style="font-size: 0.78rem;">
+    <span class="faint mono" id="clockInfo">sync —</span>
+    <span class="faint" id="soundInfo">sound —</span>
+  </div>
+</section>
+
+<!-- ---------------------------------------------------------- settings -- -->
+<div class="sheet hide" id="settingsSheet">
+  <div class="sheet-inner">
+    <div class="row spread">
+      <h2 style="font-size: 1.15rem;">Settings</h2>
+      <button class="btn sm ghost" id="closeSettings">Done</button>
+    </div>
+
+    <div class="field">
+      <label for="editName">Display name</label>
+      <div class="row">
+        <input class="input grow" id="editName" maxlength="24">
+        <button class="btn sm blue" id="saveName">Save</button>
+      </div>
+    </div>
+
+    <div id="teamSection" class="field hide">
+      <label>Your team</label>
+      <div class="team-grid" id="teamGrid"></div>
+    </div>
+
+    <div class="field">
+      <label>Buzzer sound</label>
+      <div class="sound-list" id="soundList"></div>
+    </div>
+
+    <div class="field">
+      <label for="customFile">Your own sound</label>
+      <input class="input" type="file" id="customFile" accept="audio/*">
+      <span class="faint" style="font-size: 0.78rem;">
+        Stays on this phone, in this browser. Under 2MB and 8 seconds. MP3, M4A, WAV or OGG.
+      </span>
+      <div class="row" id="customRow" style="display: none;">
+        <span class="pill on grow ellipsis" id="customLabel">—</span>
+        <button class="btn sm" id="testCustom">Test</button>
+        <button class="btn sm ghost" id="dropCustom">Remove</button>
+      </div>
+    </div>
+
+    <div class="set-row">
+      <div>
+        <div class="lbl">Send my sound to the host screen</div>
+        <div class="hint">Plays your clip through the laptop speakers when you buzz in. Default sounds always do.</div>
+      </div>
+      <input type="checkbox" id="shareSound" checked>
+    </div>
+
+    <div class="set-row">
+      <div>
+        <div class="lbl">Vibrate on buzz</div>
+        <div class="hint">Android only; iPhones ignore it.</div>
+      </div>
+      <input type="checkbox" id="vibrateOn" checked>
+    </div>
+
+    <button class="btn ghost block" id="leaveBtn">Leave this room</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/js/net.js"></script>
+<script src="/js/sounds.js"></script>
+<script src="/js/play.js"></script>
+</body>
+</html>

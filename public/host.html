@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>Buzzer — Host</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap">
+
+  <div class="row spread" style="margin-bottom: 14px;">
+    <div class="row" style="gap: 10px;">
+      <span style="font-size: 1.5rem;">🔔</span>
+      <h1 style="font-size: 1.2rem;">Host console</h1>
+      <span class="pill" id="connPill"><span class="dot" id="connDot"></span><span id="connText">connecting</span></span>
+    </div>
+    <div class="row" style="gap: 8px;">
+      <span class="pill" id="modePill">Solo</span>
+      <button class="btn sm" id="fullscreenBtn">Fullscreen</button>
+    </div>
+  </div>
+
+  <div class="host-grid">
+
+    <!-- ------------------------------------------------- left: the game -- -->
+    <div class="stack" style="gap: 14px;">
+
+      <div class="state-banner" id="stateBanner" data-state="idle">BUZZERS CLOSED</div>
+
+      <div class="card">
+        <div class="row spread" style="margin-bottom: 12px;">
+          <div>
+            <div class="faint" style="font-size: 0.78rem; font-weight: 600;">QUESTION TIMER</div>
+            <div class="timer" id="timerText">—</div>
+          </div>
+          <div style="text-align: right;">
+            <div class="faint" style="font-size: 0.78rem; font-weight: 600;">ROUND</div>
+            <div class="timer" id="roundNum">0</div>
+          </div>
+        </div>
+
+        <div class="row wrap-row" style="gap: 8px;">
+          <button class="btn go big grow" id="armBtn">Arm buzzers <kbd>space</kbd></button>
+          <button class="btn warn" id="lockBtn">Lock <kbd>L</kbd></button>
+          <button class="btn" id="unlockBtn">Unlock <kbd>U</kbd></button>
+          <button class="btn ghost" id="resetBtn">Reset <kbd>R</kbd></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row spread" style="margin-bottom: 10px;">
+          <h2 style="font-size: 1.02rem;">Buzz order</h2>
+          <span class="faint" id="orderNote" style="font-size: 0.78rem;"></span>
+        </div>
+        <div class="buzz-list" id="buzzList">
+          <p class="faint" style="margin: 0; font-size: 0.9rem;">Nobody has buzzed yet.</p>
+        </div>
+      </div>
+
+      <div class="card" id="duelCard">
+        <div class="row spread" style="margin-bottom: 8px;">
+          <h2 style="font-size: 1.02rem;">Head to head</h2>
+          <span class="pill" id="duelPill">off</span>
+        </div>
+        <p class="faint" style="margin: 0 0 10px; font-size: 0.85rem;" id="duelHint">
+          Pick exactly two players below, then start the duel. Everyone else watches.
+        </p>
+        <div class="row" style="gap: 8px;">
+          <button class="btn blue grow" id="duelStart" disabled>Start duel</button>
+          <button class="btn ghost" id="duelEnd">End duel <kbd>esc</kbd></button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ----------------------------------------------- right: the room -- -->
+    <div class="stack" style="gap: 14px;">
+
+      <div class="card">
+        <div class="row" style="gap: 16px; align-items: flex-start;">
+          <div class="grow">
+            <div class="faint" style="font-size: 0.78rem; font-weight: 600;">ROOM CODE</div>
+            <div class="bigcode" id="roomCode">----</div>
+            <div class="muted mono" id="joinUrl" style="font-size: 0.82rem; margin-top: 6px; word-break: break-all;">—</div>
+            <div class="row" style="gap: 6px; margin-top: 10px;">
+              <button class="btn sm" id="copyUrl">Copy link</button>
+              <button class="btn sm ghost" id="newRoom">New room</button>
+            </div>
+          </div>
+          <div id="qr"></div>
+        </div>
+        <p class="faint" style="margin: 12px 0 0; font-size: 0.8rem;" id="lanNote"></p>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab on" data-tab="players">Players <span id="playerCount">0</span></button>
+          <button class="tab" data-tab="teams">Teams</button>
+          <button class="tab" data-tab="settings">Settings</button>
+        </div>
+
+        <!-- players -->
+        <div data-panel="players">
+          <div class="row spread" style="margin-bottom: 8px;">
+            <span class="faint" style="font-size: 0.78rem;">Click a row to select for a duel.</span>
+            <button class="btn sm ghost" id="clearScores">Reset scores</button>
+          </div>
+          <div class="roster" id="roster">
+            <p class="faint" style="margin: 0; font-size: 0.9rem;">Nobody has joined yet.</p>
+          </div>
+        </div>
+
+        <!-- teams -->
+        <div data-panel="teams" class="hide">
+          <div class="set-row">
+            <div>
+              <div class="lbl">Team mode</div>
+              <div class="hint">A team buzzes as one unit — the first member in takes the slot. Scores are per team.</div>
+            </div>
+            <input type="checkbox" id="teamMode">
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Players pick their own team</div>
+              <div class="hint">Off means you assign everyone from here.</div>
+            </div>
+            <input type="checkbox" id="selfJoin" checked>
+          </div>
+          <div class="row" style="gap: 8px; margin: 12px 0;">
+            <button class="btn sm" id="addTeam">Add team</button>
+            <button class="btn sm" id="autoTeams">Shuffle into</button>
+            <input class="input mono" type="number" id="autoCount" value="2" min="2" max="12" style="width: 70px; min-height: 32px; padding: 6px 8px;">
+            <span class="faint" style="font-size: 0.82rem;">teams</span>
+          </div>
+          <div class="stack" id="teamList" style="gap: 8px;"></div>
+        </div>
+
+        <!-- settings -->
+        <div data-panel="settings" class="hide">
+          <div class="set-row">
+            <div>
+              <div class="lbl">Fairness window</div>
+              <div class="hint">How long to collect buzzes before ranking them, so a slow phone still wins if the thumb was faster. 0 is first-packet-wins.</div>
+            </div>
+            <input class="input mono" type="number" id="setWindow" min="0" max="2000" step="50">
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Arm lead-in</div>
+              <div class="hint">Every phone opens at the same instant this far in the future, so reaction times are comparable.</div>
+            </div>
+            <input class="input mono" type="number" id="setLead" min="0" max="5000" step="100">
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Question timer</div>
+              <div class="hint">Seconds before buzzers close on their own. 0 for none.</div>
+            </div>
+            <input class="input mono" type="number" id="setTimer" min="0" max="600" step="5">
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Early buzz penalty</div>
+              <div class="hint">What happens when someone buzzes during the lead-in.</div>
+            </div>
+            <select class="input" id="setPenalty">
+              <option value="round">Out for the question</option>
+              <option value="ms">Timed lockout</option>
+              <option value="none">No penalty</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Lockout length</div>
+              <div class="hint">Used when the penalty is a timed lockout.</div>
+            </div>
+            <input class="input mono" type="number" id="setPenaltyMs" min="0" max="30000" step="500">
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Stay open after the first buzz</div>
+              <div class="hint">On: everyone else can still buzz in behind. Off: locks once the order is settled.</div>
+            </div>
+            <input type="checkbox" id="setReopen">
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Host speaker sound</div>
+              <div class="hint">Plays here when someone buzzes. Players who picked a custom clip override this with theirs.</div>
+            </div>
+            <select class="input" id="setHostSound"></select>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="lbl">Sound on this screen</div>
+              <div class="hint">Click once to let the browser play audio.</div>
+            </div>
+            <button class="btn sm" id="enableAudio">Enable</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/js/net.js"></script>
+<script src="/js/sounds.js"></script>
+<script src="/js/host.js"></script>
+</body>
+</html>

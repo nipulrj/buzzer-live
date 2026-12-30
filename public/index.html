@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0d1117">
+<title>Buzzer</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap narrow" style="padding-top: 8vh;">
+  <div class="stack" style="gap: 22px;">
+
+    <div style="text-align: center;">
+      <div style="font-size: 3.4rem; line-height: 1;">🔔</div>
+      <h1 style="font-size: 2rem; margin-top: 8px;">Buzzer</h1>
+      <p class="muted" style="margin: 6px 0 0;">Fastest thumb wins. Properly.</p>
+    </div>
+
+    <div class="card stack">
+      <h2 style="font-size: 1.05rem;">Join a room</h2>
+      <div class="field">
+        <label for="code">Room code</label>
+        <input class="input mono" id="code" maxlength="6" autocomplete="off"
+               autocapitalize="characters" spellcheck="false" placeholder="ABCD"
+               style="text-transform: uppercase; letter-spacing: 0.3em; font-size: 1.5rem; text-align: center;">
+      </div>
+      <button class="btn primary big block" id="join">Join as a player</button>
+    </div>
+
+    <div class="card stack">
+      <h2 style="font-size: 1.05rem;">Run the game</h2>
+      <p class="muted" style="margin: 0; font-size: 0.9rem;">
+        Open this on the laptop you'll run the night from. It makes the room and shows the join code.
+      </p>
+      <button class="btn blue big block" id="host">Open host console</button>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const codeInput = document.getElementById('code');
+const toast = document.getElementById('toast');
+
+function say(msg, bad) {
+  toast.textContent = msg;
+  toast.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(say._t);
+  say._t = setTimeout(() => { toast.className = ''; }, 2600);
+}
+
+// A QR scan lands here with ?r=CODE — send those straight through to the buzzer.
+const fromUrl = new URLSearchParams(location.search).get('r');
+if (fromUrl) location.replace('/play?r=' + encodeURIComponent(fromUrl.toUpperCase()));
+
+codeInput.value = (localStorage.getItem('bz.room') || '').toUpperCase();
+codeInput.addEventListener('input', () => {
+  codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+});
+codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+
+async function go() {
+  const code = codeInput.value.trim().toUpperCase();
+  if (code.length < 3) { say('Enter the room code shown on the host screen.', true); codeInput.focus(); return; }
+  try {
+    const r = await fetch('/api/room-exists?code=' + encodeURIComponent(code));
+    const j = await r.json();
+    if (!j.exists) { say('No room ' + code + '. Check the host screen.', true); return; }
+  } catch { /* offline check failed; let the socket decide */ }
+  location.href = '/play?r=' + encodeURIComponent(code);
+}
+
+document.getElementById('join').addEventListener('click', go);
+
+document.getElementById('host').addEventListener('click', async () => {
+  const keep = localStorage.getItem('bz.hostRoom');
+  if (keep) {
+    try {
+      const r = await fetch('/api/room-exists?code=' + encodeURIComponent(keep));
+      if ((await r.json()).exists) { location.href = '/host?r=' + keep; return; }
+    } catch { /* fall through and make a new one */ }
+  }
+  location.href = '/host';
+});
+</script>
+</body>
+</html>
