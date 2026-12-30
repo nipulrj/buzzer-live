@@ -29,6 +29,7 @@
   let settings = {};
   let selected = [];                      // pids (solo) or tids (teams) picked for a duel
   const customBuffers = new Map();        // pid -> AudioBuffer
+  const pendingSounds = new Map();        // pid -> { data, mime } not yet decoded
   let lastFirstBuzzRound = -1;
 
   let toastTimer = null;
@@ -119,14 +120,17 @@
     const ok = await BZ.Sound.unlock();
     el.enableAudio.textContent = ok ? 'On' : 'Blocked';
     el.enableAudio.disabled = ok;
-    if (ok) BZ.Sound.playDefault(settings.hostSound || 'classic', 0.5);
+    if (ok) { BZ.Sound.playDefault(settings.hostSound || 'classic', 0.5); flushPendingSounds(); }
     return ok;
   }
   el.enableAudio.addEventListener('click', enableAudio);
   // Any click on the console counts as the gesture browsers want.
   document.addEventListener('click', function once() {
     BZ.Sound.unlock().then((ok) => {
-      if (ok) { el.enableAudio.textContent = 'On'; el.enableAudio.disabled = true; }
+      if (ok) {
+        el.enableAudio.textContent = 'On'; el.enableAudio.disabled = true;
+        flushPendingSounds();
+      }
     });
     document.removeEventListener('click', once);
   }, { once: false });
@@ -138,6 +142,20 @@
       o.value = d.id; o.textContent = d.label;
       el.setHostSound.appendChild(o);
     }
+  }
+
+  /* Hold on to the raw clip as well as the decoded one. If a decode fails for
+   * any reason, the bytes are still here to try again once audio is up, rather
+   * than the clip being gone for the night. */
+  function takeSound(pid, data, mime) {
+    pendingSounds.set(pid, { data, mime });
+    BZ.Sound.decodeBase64(data, mime).then((buf) => {
+      if (buf) { customBuffers.set(pid, buf); pendingSounds.delete(pid); }
+    });
+  }
+
+  function flushPendingSounds() {
+    for (const [pid, s] of [...pendingSounds]) takeSound(pid, s.data, s.mime);
   }
 
   function playFor(msg) {
@@ -453,10 +471,8 @@
         break;
 
       case 'playersound':
-        if (!m.data) { customBuffers.delete(m.pid); break; }
-        BZ.Sound.decodeBase64(m.data, m.mime).then((buf) => {
-          if (buf) customBuffers.set(m.pid, buf);
-        });
+        if (!m.data) { customBuffers.delete(m.pid); pendingSounds.delete(m.pid); break; }
+        takeSound(m.pid, m.data, m.mime);
         break;
 
       case 'event':

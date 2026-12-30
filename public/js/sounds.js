@@ -31,16 +31,23 @@ BZ.Sound = (function () {
 
   function unlocked() { return !!ctx && ctx.state === 'running'; }
 
+  /* Builds the context without trying to start it. A context made outside a
+   * gesture is born suspended, which is useless for playback but perfectly
+   * good for decoding. */
+  function makeCtx() {
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC({ latencyHint: 'interactive' });
+    master = ctx.createGain();
+    master.gain.value = 1;
+    master.connect(ctx.destination);
+    return true;
+  }
+
   /* Must be called from inside a real user gesture (a tap), or iOS stays mute. */
   async function unlock() {
-    if (!ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return false;
-      ctx = new AC({ latencyHint: 'interactive' });
-      master = ctx.createGain();
-      master.gain.value = 1;
-      master.connect(ctx.destination);
-    }
+    if (!makeCtx()) return false;
     if (ctx.state === 'suspended') { try { await ctx.resume(); } catch { /* blocked */ } }
     // A zero-length blip tied to the gesture convinces stubborn iOS builds.
     try {
@@ -332,7 +339,11 @@ BZ.Sound = (function () {
     } catch (e) {
       const name = e && e.name;
       if (name === 'NotAllowedError' || name === 'SecurityError') {
-        throw new Error('Microphone blocked. Allow it for this site, then try again.');
+        // The same error covers two very different causes: the site was denied,
+        // or the browser itself has no microphone access from the OS. Nothing
+        // in the error distinguishes them, so name both.
+        throw new Error('Microphone blocked. Allow this site to use the microphone, '
+          + 'and check the browser itself is allowed one in your system settings.');
       }
       if (name === 'NotFoundError') throw new Error('No microphone on this device.');
       throw new Error('Could not open the microphone.');
@@ -382,7 +393,12 @@ BZ.Sound = (function () {
   }
 
   async function decodeBase64(b64, _mime) {
-    if (!ctx) return null;
+    /* A player's clip reaches the host as soon as they join, which is usually
+     * before anyone has touched the host screen. Bailing out when there was no
+     * context yet silently threw the clip away and never asked for it again,
+     * so the laptop fell back to a default buzz while the phone played the
+     * real thing. Decoding needs a context to exist, not to be running. */
+    if (!makeCtx()) return null;
     const bin = atob(b64);
     const buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
