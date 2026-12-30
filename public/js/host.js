@@ -6,7 +6,7 @@
   const el = {
     connDot: $('connDot'), connText: $('connText'), modePill: $('modePill'),
     stateBanner: $('stateBanner'), timerText: $('timerText'), roundNum: $('roundNum'),
-    armBtn: $('armBtn'), lockBtn: $('lockBtn'), unlockBtn: $('unlockBtn'), resetBtn: $('resetBtn'),
+    armBtn: $('armBtn'), armLabel: $('armLabel'), lockBtn: $('lockBtn'), unlockBtn: $('unlockBtn'), resetBtn: $('resetBtn'),
     buzzList: $('buzzList'), orderNote: $('orderNote'),
     duelPill: $('duelPill'), duelStart: $('duelStart'), duelEnd: $('duelEnd'), duelHint: $('duelHint'),
     roomCode: $('roomCode'), joinUrl: $('joinUrl'), qr: $('qr'),
@@ -269,7 +269,7 @@
     if (st === 'locked' && round.manualLock) text = 'LOCKED BY HOST';
     el.stateBanner.textContent = text;
     el.roundNum.textContent = round.n;
-    el.armBtn.textContent = st === 'idle' ? 'Arm buzzers' : 'Next question';
+    el.armLabel.textContent = st === 'idle' ? 'Arm buzzers' : 'Next question';
     el.modePill.textContent = mode === 'teams' ? 'Teams' : 'Solo';
 
     const on = !!h2h;

@@ -208,94 +208,34 @@ BZ.Sound = (function () {
   function playDefault(id, gain) { return playBuffer(buffers.get(id), gain); }
 
   /* --------------------------------------------------------- custom sounds -- */
-  const DB_NAME = 'buzzer-live';
-  const STORE = 'sounds';
-
-  function idb() {
-    return new Promise((res, rej) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
-      };
-      req.onsuccess = () => res(req.result);
-      req.onerror = () => rej(req.error);
-    });
-  }
-
-  async function idbPut(key, value) {
-    const db = await idb();
-    return new Promise((res, rej) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(value, key);
-      tx.oncomplete = () => res(true);
-      tx.onerror = () => rej(tx.error);
-    });
-  }
-
-  async function idbGet(key) {
-    const db = await idb();
-    return new Promise((res) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const r = tx.objectStore(STORE).get(key);
-      r.onsuccess = () => res(r.result || null);
-      r.onerror = () => res(null);
-    });
-  }
-
-  async function idbDel(key) {
-    const db = await idb();
-    return new Promise((res) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).delete(key);
-      tx.oncomplete = () => res(true);
-      tx.onerror = () => res(false);
-    });
-  }
-
+  /* There is exactly one kind of custom sound now: a clip recorded here, in
+   * this tab. It is never written to the phone — no IndexedDB, no file, no
+   * trace once the tab closes. */
   const MAX_BYTES = 2 * 1024 * 1024;
 
-  /* `blob` is a File from the picker or a Blob from the recorder. Recordings
-   * pass { label, maxSeconds, slack } because MediaRecorder stops on a timer,
-   * not on a sample boundary, so a 2s capture lands a little over 2s.
-   *
-   * persist:false keeps the clip in memory only — it dies with the tab, which
-   * is what a recorded buzzer should do. It also drops anything already in
-   * IndexedDB, so a stored clip cannot quietly come back on the next visit. */
   async function setCustom(blob, opts) {
     const o = opts || {};
-    if (!blob) throw new Error('No file given.');
-    if (blob.size > MAX_BYTES) throw new Error('That file is ' + (blob.size / 1048576).toFixed(1) + 'MB. Keep it under 2MB.');
+    if (!blob) throw new Error('Nothing to save.');
+    if (blob.size > MAX_BYTES) throw new Error('That clip is too big.');
     const bytes = await blob.arrayBuffer();
     if (!ctx) await unlock();
     let buffer;
     try {
       buffer = await ctx.decodeAudioData(bytes.slice(0));
     } catch {
-      throw new Error('That file could not be decoded. Try an MP3, M4A, WAV or OGG.');
+      throw new Error('That clip could not be decoded.');
     }
-    const maxSeconds = o.maxSeconds || 8;
+    /* MediaRecorder stops on a timer rather than a sample boundary, so a
+     * capture lands a little either side of the cap. */
+    const maxSeconds = o.maxSeconds || (RECORD_MS / 1000);
     if (buffer.duration > maxSeconds + (o.slack || 0)) {
-      throw new Error('That clip is ' + buffer.duration.toFixed(1) + 's. Keep it under ' + maxSeconds + ' seconds.');
+      throw new Error('That clip is ' + buffer.duration.toFixed(1) + 's, longer than ' + maxSeconds + 's.');
     }
-    const label = (o.label || blob.name || 'Custom').replace(/\.[^.]+$/, '').slice(0, 24);
-    custom = { buffer, label, mime: blob.type || 'audio/mpeg', bytes, ephemeral: o.persist === false };
-    if (o.persist === false) await idbDel('custom');
-    else await idbPut('custom', { bytes, label, mime: custom.mime });
+    custom = { buffer, label: o.label || 'My recording', mime: blob.type || 'audio/mp4', bytes };
     return custom;
   }
 
-  async function loadCustom() {
-    const rec = await idbGet('custom');
-    if (!rec) return null;
-    if (!ctx) return { label: rec.label, mime: rec.mime, bytes: rec.bytes, buffer: null };
-    try {
-      const buffer = await ctx.decodeAudioData(rec.bytes.slice(0));
-      custom = { buffer, label: rec.label, mime: rec.mime, bytes: rec.bytes };
-      return custom;
-    } catch { return null; }
-  }
-
-  async function clearCustom() { custom = null; await idbDel('custom'); }
+  function clearCustom() { custom = null; }
 
   function getCustom() { return custom; }
 
@@ -306,7 +246,7 @@ BZ.Sound = (function () {
    * getUserMedia only exists in a secure context. Over plain http on a LAN
    * address `navigator.mediaDevices` is undefined outright, so callers must
    * check canRecord() and fall back to the file picker. */
-  const RECORD_MS = 2000;
+  const RECORD_MS = 1000;
 
   function canRecord() {
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
@@ -330,6 +270,10 @@ BZ.Sound = (function () {
       throw new Error('This page cannot reach the microphone. Open it over https, or pick a file instead.');
     }
     const limit = Math.max(300, Math.min(ms || RECORD_MS, 8000));
+    /* MediaRecorder's stream ends at the last whole frame, so asking for
+     * exactly a second gives back about 0.88s. Hold the mic open a little
+     * past the cap and the clip lands where the button says it will. */
+    const TAIL_MS = 110;
 
     let stream;
     try {
@@ -368,9 +312,9 @@ BZ.Sound = (function () {
       const began = performance.now();
       if (onTick) {
         onTick(0, limit);
-        ticker = setInterval(() => onTick(Math.min(limit, performance.now() - began), limit), 100);
+        ticker = setInterval(() => onTick(Math.min(limit, performance.now() - began), limit), 80);
       }
-      await new Promise((res) => setTimeout(res, limit));
+      await new Promise((res) => setTimeout(res, limit + TAIL_MS));
       if (rec.state !== 'inactive') rec.stop();
       await stopped;
     } finally {
@@ -412,7 +356,7 @@ BZ.Sound = (function () {
 
   return {
     DEFAULTS, unlock, unlocked, play, playDefault, playBuffer,
-    setCustom, loadCustom, clearCustom, getCustom, customBase64, decodeBase64,
+    setCustom, clearCustom, getCustom, customBase64, decodeBase64,
     canRecord, recordClip, RECORD_MS,
     ctx: () => ctx,
   };

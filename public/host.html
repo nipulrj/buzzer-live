@@ -43,7 +43,7 @@
         </div>
 
         <div class="row wrap-row" style="gap: 8px;">
-          <button class="btn go big grow" id="armBtn">Arm buzzers <kbd>space</kbd></button>
+          <button class="btn go big grow" id="armBtn"><span id="armLabel">Arm buzzers</span> <kbd>space</kbd></button>
           <button class="btn warn" id="lockBtn">Lock <kbd>L</kbd></button>
           <button class="btn" id="unlockBtn">Unlock <kbd>U</kbd></button>
           <button class="btn ghost" id="resetBtn">Reset <kbd>R</kbd></button>
@@ -84,7 +84,7 @@
           <div class="grow">
             <div class="faint" style="font-size: 0.78rem; font-weight: 600;">ROOM CODE</div>
             <div class="bigcode" id="roomCode">----</div>
-            <div class="muted mono" id="joinUrl" style="font-size: 0.82rem; margin-top: 6px; word-break: break-all;">—</div>
+            <div class="muted nums" id="joinUrl" style="font-size: 0.82rem; margin-top: 6px; word-break: break-all;">—</div>
             <div class="row" style="gap: 6px; margin-top: 10px;">
               <button class="btn sm" id="copyUrl">Copy link</button>
               <button class="btn sm ghost" id="newRoom">New room</button>
@@ -132,7 +132,7 @@
           <div class="row" style="gap: 8px; margin: 12px 0;">
             <button class="btn sm" id="addTeam">Add team</button>
             <button class="btn sm" id="autoTeams">Shuffle into</button>
-            <input class="input mono" type="number" id="autoCount" value="2" min="2" max="12" style="width: 70px; min-height: 32px; padding: 6px 8px;">
+            <input class="input nums" type="number" id="autoCount" value="2" min="2" max="12" style="width: 70px; min-height: 32px; padding: 6px 8px;">
             <span class="faint" style="font-size: 0.82rem;">teams</span>
           </div>
           <div class="stack" id="teamList" style="gap: 8px;"></div>
@@ -145,21 +145,21 @@
               <div class="lbl">Fairness window</div>
               <div class="hint">How long to collect buzzes before ranking them, so a slow phone still wins if the thumb was faster. 0 is first-packet-wins.</div>
             </div>
-            <input class="input mono" type="number" id="setWindow" min="0" max="2000" step="50">
+            <input class="input nums" type="number" id="setWindow" min="0" max="2000" step="50">
           </div>
           <div class="set-row">
             <div>
               <div class="lbl">Arm lead-in</div>
               <div class="hint">Every phone opens at the same instant this far in the future, so reaction times are comparable.</div>
             </div>
-            <input class="input mono" type="number" id="setLead" min="0" max="5000" step="100">
+            <input class="input nums" type="number" id="setLead" min="0" max="5000" step="100">
           </div>
           <div class="set-row">
             <div>
               <div class="lbl">Question timer</div>
               <div class="hint">Seconds before buzzers close on their own. 0 for none.</div>
             </div>
-            <input class="input mono" type="number" id="setTimer" min="0" max="600" step="5">
+            <input class="input nums" type="number" id="setTimer" min="0" max="600" step="5">
           </div>
           <div class="set-row">
             <div>
@@ -177,7 +177,7 @@
               <div class="lbl">Lockout length</div>
               <div class="hint">Used when the penalty is a timed lockout.</div>
             </div>
-            <input class="input mono" type="number" id="setPenaltyMs" min="0" max="30000" step="500">
+            <input class="input nums" type="number" id="setPenaltyMs" min="0" max="30000" step="500">
           </div>
           <div class="set-row">
             <div>

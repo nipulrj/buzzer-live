@@ -118,8 +118,7 @@ download, nothing to decode at the worst possible moment, and the host can
 render byte-identical copies locally, so a player choosing a default costs zero
 network transfer.
 
-A player can load **their own clip** (under 2 MB and 8 seconds; MP3, M4A, WAV,
-OGG). It is stored in IndexedDB **on their own phone** and never leaves it —
+A player can also **record their own** (see below). It stays on their phone —
 except that by default a copy is sent to the host once, so the laptop speakers
 play *their* sound when they buzz. That toggle is in the player's settings; turn
 it off and the clip stays entirely local, playing only through their handset.
@@ -131,15 +130,19 @@ it is a `createBufferSource` + `start()` — microseconds.
 ### Recording one on the spot
 
 Nobody arrives at a party with a buzzer sound already on their phone, and iOS
-offers a web page no way into Voice Memos — the file picker lists Drive, Files,
-video and the photo library, none of which holds a two-second honk. So the
-player's settings have a **Record 2s** button: it captures straight from the
-microphone, stops itself at two seconds, and plays the result back.
+offers a web page no way into Voice Memos — a file picker there lists Drive,
+Files, video and the photo library, none of which holds a one-second honk. So
+the player's settings have a **Record 1s** button: it captures straight from
+the microphone, stops itself after a second, and plays the result back. That is
+the only way to set a custom sound; there is no file picker.
 
-A recording is **never written to the phone**. Unlike a picked file, which goes
-to IndexedDB and survives a reboot, a recording lives only in memory and in the
-one copy sent to the host screen: close the tab and it is gone. Recording also
-clears any file already stored, so nothing can quietly reappear next time.
+A recording is **never written to the phone** — no IndexedDB, no file, nothing
+to clean up. It lives only in memory and in the one copy sent to the host
+screen: close the tab and it is gone.
+
+MediaRecorder ends its stream on a whole frame, so asking for exactly a second
+returns about 0.88s. The recorder holds the microphone open ~110 ms past the
+cap, which lands the clip on a true second.
 
 The catch is that `getUserMedia` only exists in a secure context, and
 `http://192.168.x.x` is not one — `navigator.mediaDevices` is undefined there in
@@ -252,7 +255,7 @@ public/
   host.html  js/host.js   host console
   play.html  js/play.js   phone buzzer
   js/net.js            websocket + the clock-sync estimator
-  js/sounds.js         synthesised defaults, custom clips, IndexedDB
+  js/sounds.js         synthesised defaults, microphone recording
   app.css
 ```
 

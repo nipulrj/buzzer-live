@@ -21,7 +21,7 @@
     settingsSheet: $('settingsSheet'), openSettings: $('openSettings'), closeSettings: $('closeSettings'),
     editName: $('editName'), saveName: $('saveName'),
     teamSection: $('teamSection'), teamGrid: $('teamGrid'),
-    soundList: $('soundList'), customFile: $('customFile'), customRow: $('customRow'),
+    soundList: $('soundList'), customRow: $('customRow'),
     customLabel: $('customLabel'), testCustom: $('testCustom'), dropCustom: $('dropCustom'),
     recWrap: $('recWrap'), recBtn: $('recBtn'), recStatus: $('recStatus'), recHint: $('recHint'),
     shareSound: $('shareSound'), vibrateOn: $('vibrateOn'), leaveBtn: $('leaveBtn'),
@@ -447,16 +447,11 @@
   }
 
   async function restoreSound() {
-    const custom = await BZ.Sound.loadCustom();
-    if (custom) {
-      el.customRow.style.display = 'flex';
-      el.customLabel.textContent = custom.label;
-    }
+    /* Only a default can be restored: a recording never outlives its tab, so
+     * there is nothing of it left to come back to. */
     let saved = null;
     try { saved = JSON.parse(LS.get('sound', 'null')); } catch { /* ignore */ }
-    if (saved && saved.kind === 'custom' && custom) {
-      sound = { kind: 'custom', label: custom.label, buffer: custom.buffer };
-    } else if (saved && saved.kind === 'default') {
+    if (saved && saved.kind === 'default') {
       const d = BZ.Sound.DEFAULTS.find((x) => x.id === saved.id);
       sound = { kind: 'default', id: saved.id, label: d ? d.label : 'Classic buzz' };
     } else {
@@ -486,33 +481,17 @@
     }
   }
 
-  /* Shared by the recorder and the file picker: a clip is a clip once stored. */
   function adoptCustom(c, played) {
     el.customRow.style.display = 'flex';
     el.customLabel.textContent = c.label;
     sound = { kind: 'custom', label: c.label, buffer: c.buffer, mime: c.mime };
-    // An ephemeral recording leaves no pointer behind: there would be nothing
-    // for it to point at next time the page loads.
-    if (c.ephemeral) LS.set('sound', JSON.stringify({ kind: 'default', id: 'classic' }));
-    else LS.set('sound', JSON.stringify({ kind: 'custom', id: 'custom' }));
+    /* Leave the stored preference on a default. The recording cannot survive
+     * the tab, so a pointer to it would only dangle. */
+    LS.set('sound', JSON.stringify({ kind: 'default', id: 'classic' }));
     if (!played) BZ.Sound.play(sound, 1);
     pushSound();
     renderSounds();
   }
-
-  el.customFile.addEventListener('change', async () => {
-    const f = el.customFile.files && el.customFile.files[0];
-    if (!f) return;
-    try {
-      await BZ.Sound.unlock();
-      const c = await BZ.Sound.setCustom(f);
-      adoptCustom(c);
-      say('Saved to this phone.');
-    } catch (e) {
-      say(e.message || 'Could not load that file.', true);
-    }
-    el.customFile.value = '';
-  });
 
   /* ------------------------------------------------------ record a clip -- */
   /* The mic needs a secure context. Phones reach the host over plain http on a
@@ -525,14 +504,14 @@
     el.recStatus.textContent = 'Not available on this connection';
 
     if (window.isSecureContext) {
-      el.recHint.textContent = 'This browser cannot reach a microphone. Load a file instead.';
+      el.recHint.textContent = 'This browser cannot reach a microphone.';
       return;
     }
 
     /* Plain http, so there is no microphone to ask for. The server may be
      * serving the same rooms over https — if so, point at it rather than
      * leaving a dead button and no explanation. */
-    el.recHint.textContent = 'Recording needs an https page; this one is plain http. Load a file instead.';
+    el.recHint.textContent = 'Recording needs a secure (https) page; this one is plain http.';
     try {
       const info = await (await fetch('/api/lan')).json();
       if (!info.https) return;
@@ -557,13 +536,14 @@
 
     recording = true;
     el.recBtn.disabled = true;
-    el.recStatus.textContent = 'Starting…';
+    el.recBtn.classList.add('live');
+    el.recStatus.textContent = 'Listening…';
 
     try {
       // Called first, with nothing awaited before it: Safari grants the mic
       // only while the tap that asked for it is still the active gesture.
       const blob = await BZ.Sound.recordClip(BZ.Sound.RECORD_MS, (done, total) => {
-        el.recStatus.textContent = 'Recording ' + (done / 1000).toFixed(1) + 's / ' + (total / 1000).toFixed(1) + 's';
+        el.recStatus.textContent = 'Recording… ' + (done / 1000).toFixed(1) + 's';
       });
 
       el.recStatus.textContent = 'Saving…';
@@ -575,14 +555,15 @@
       });
 
       adoptCustom(c, true);
-      el.recStatus.textContent = 'Ready — ' + c.buffer.duration.toFixed(1) + 's, this session only';
+      el.recStatus.textContent = 'Ready — ' + c.buffer.duration.toFixed(1) + 's';
       BZ.Sound.playBuffer(c.buffer, 1);
-      say('Recorded. It stays on this phone until you close the tab.');
+      say('Recorded.');
     } catch (e) {
       el.recStatus.textContent = 'Tap to try again';
       say(e.message || 'Could not record.', true);
     } finally {
       recording = false;
+      el.recBtn.classList.remove('live');
       el.recBtn.disabled = !BZ.Sound.canRecord();
     }
   });
@@ -590,7 +571,7 @@
   el.testCustom.addEventListener('click', async () => {
     await BZ.Sound.unlock();
     const c = BZ.Sound.getCustom();
-    if (c && c.buffer) BZ.Sound.playBuffer(c.buffer, 1); else say('No custom sound loaded.', true);
+    if (c && c.buffer) BZ.Sound.playBuffer(c.buffer, 1); else say('Nothing recorded yet.', true);
   });
 
   el.dropCustom.addEventListener('click', async () => {

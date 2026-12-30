@@ -20,7 +20,7 @@
     <div style="text-align: center;">
       <div style="font-size: 3rem; line-height: 1;">🔔</div>
       <h1 style="font-size: 1.7rem; margin-top: 6px;">Join the buzzer</h1>
-      <p class="muted" style="margin: 6px 0 0; font-size: 0.92rem;">Room <span class="mono" id="joinCode" style="font-weight: 800; letter-spacing: 0.15em;">—</span></p>
+      <p class="muted" style="margin: 6px 0 0; font-size: 0.92rem;">Room <span class="nums" id="joinCode" style="font-weight: 800; letter-spacing: 0.15em;">—</span></p>
     </div>
 
     <div class="card stack">
@@ -30,7 +30,7 @@
       </div>
       <div class="field">
         <label for="phone">Phone number</label>
-        <input class="input mono" id="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="07700 900123" enterkeyhint="go">
+        <input class="input nums" id="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="07700 900123" enterkeyhint="go">
         <span class="faint" style="font-size: 0.78rem;">
           Used only to recognise you if your phone drops out, so your score survives. Never sent anywhere, never verified.
         </span>
@@ -44,7 +44,7 @@
     <div class="card stack" id="roomPick">
       <div class="field">
         <label for="roomCode">Room code</label>
-        <input class="input mono" id="roomCode" maxlength="6" autocapitalize="characters" spellcheck="false"
+        <input class="input nums" id="roomCode" maxlength="6" autocapitalize="characters" spellcheck="false"
                style="text-transform: uppercase; letter-spacing: 0.3em; text-align: center; font-size: 1.3rem;">
       </div>
     </div>
@@ -63,7 +63,7 @@
       </div>
     </div>
     <div style="text-align: right;">
-      <div class="mono" style="font-size: 1.5rem; font-weight: 800;" id="meScore">0</div>
+      <div class="nums" style="font-size: 1.5rem; font-weight: 800;" id="meScore">0</div>
       <div class="sub">score</div>
     </div>
     <button class="btn sm ghost" id="openSettings" aria-label="Settings" style="font-size: 1.2rem;">⚙</button>
@@ -80,7 +80,7 @@
   </div>
 
   <div class="row spread" style="font-size: 0.78rem;">
-    <span class="faint mono" id="clockInfo">sync —</span>
+    <span class="faint nums" id="clockInfo">sync —</span>
     <span class="faint" id="soundInfo">sound —</span>
   </div>
 </section>
@@ -114,19 +114,12 @@
     <div class="field">
       <label>Your own sound</label>
 
-      <div class="row" id="recWrap">
-        <button class="btn sm grow" id="recBtn">Record 2s</button>
-        <span class="pill grow ellipsis" id="recStatus">Shout your buzzer into the mic</span>
+      <div id="recWrap">
+        <button class="btn rec" id="recBtn">Record 1s</button>
+        <div class="rec-status" id="recStatus">One second. Make it count.</div>
       </div>
-      <span class="faint" id="recHint" style="font-size: 0.78rem;">
-        Records from this phone's microphone and stops itself at 2 seconds.
-        Never saved to the phone — it goes when you close this tab.
-      </span>
-
-      <label for="customFile" style="margin-top: 0.6rem;">Or load a file</label>
-      <input class="input" type="file" id="customFile" accept="audio/*">
-      <span class="faint" style="font-size: 0.78rem;">
-        Stays on this phone, in this browser. Under 2MB and 8 seconds. MP3, M4A, WAV or OGG.
+      <span class="hint" id="recHint">
+        Recorded here and kept in this tab only — never saved to your phone.
       </span>
 
       <div class="row" id="customRow" style="display: none;">

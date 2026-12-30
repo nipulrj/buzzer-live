@@ -13,7 +13,6 @@
   --go: #1fa463;
   --warn: #f0a202;
   --radius: 14px;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -56,7 +55,7 @@ a { color: var(--accent-2); }
 
 .muted { color: var(--ink-dim); }
 .faint { color: var(--ink-faint); }
-.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.nums { font-variant-numeric: tabular-nums; }
 .row { display: flex; gap: 10px; align-items: center; }
 .row.wrap-row { flex-wrap: wrap; }
 .spread { justify-content: space-between; }
@@ -102,8 +101,31 @@ a { color: var(--accent-2); }
   padding: 12px 14px;
   width: 100%;
   min-height: 46px;
+  font-size: 16px;            /* under 16px and iOS zooms the page on focus */
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.input:focus { outline: 2px solid var(--accent-2); outline-offset: -1px; }
+.input::placeholder { color: var(--ink-faint); }
+.input:hover:not(:focus) { border-color: #3a4654; }
+.input:focus, select.input:focus {
+  outline: none;
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px rgba(47,122,229,0.25);
+}
+input[type="number"].input { font-variant-numeric: tabular-nums; }
+
+/* A dropdown that matches the inputs instead of whatever the OS draws. */
+select.input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 38px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-dim) 50%),
+    linear-gradient(135deg, var(--ink-dim) 50%, transparent 50%);
+  background-position: calc(100% - 19px) calc(50% + 2px), calc(100% - 13px) calc(50% + 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
 
 .pill {
   display: inline-flex;
@@ -129,7 +151,9 @@ a { color: var(--accent-2); }
   position: fixed;
   left: 50%;
   bottom: 22px;
-  transform: translateX(-50%) translateY(140%);
+  /* A plain offset, not calc(100% + ...): the percentage form computed to
+     zero here and left the toast sitting on screen. 160px clears it. */
+  transform: translateX(-50%) translateY(160px);
   background: #262d38;
   border: 1px solid var(--line);
   color: var(--ink);
@@ -142,6 +166,7 @@ a { color: var(--accent-2); }
   text-align: center;
   box-shadow: 0 10px 30px rgba(0,0,0,0.5);
 }
+#toast:empty { display: none; }
 #toast.show { transform: translateX(-50%) translateY(0); }
 #toast.bad { border-color: var(--accent); }
 
@@ -280,10 +305,10 @@ a { color: var(--accent-2); }
 @media (max-width: 900px) { .host-grid { grid-template-columns: 1fr; } }
 
 .bigcode {
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: clamp(2.4rem, 9vw, 4rem);
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  font-weight: 750;
+  letter-spacing: 0.1em;
   line-height: 1;
 }
 
@@ -305,7 +330,7 @@ a { color: var(--accent-2); }
 .state-banner[data-state="resolving"] { background: rgba(47,122,229,0.18); border-color: var(--accent-2); color: #9ec4ff; }
 .state-banner[data-state="locked"] { background: rgba(232,69,60,0.16); border-color: var(--accent); color: #ffa39d; }
 
-.timer { font-family: var(--mono); font-size: 2.4rem; font-weight: 800; line-height: 1; }
+.timer { font-variant-numeric: tabular-nums; font-size: 2.4rem; font-weight: 800; line-height: 1; }
 .timer.low { color: var(--accent); }
 
 .buzz-list { display: flex; flex-direction: column; gap: 8px; }
@@ -321,10 +346,10 @@ a { color: var(--accent-2); }
   animation: pop 0.18s ease;
 }
 .buzz-row.first { border-color: var(--go); border-left-color: var(--go); background: rgba(31,164,99,0.13); }
-.buzz-row .rank { font-family: var(--mono); font-weight: 800; font-size: 1.2rem; width: 26px; flex: none; }
+.buzz-row .rank { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.2rem; width: 26px; flex: none; }
 .buzz-row .nm { font-weight: 700; }
 .buzz-row .tm { font-size: 0.76rem; color: var(--ink-dim); }
-.buzz-row .times { margin-left: auto; text-align: right; font-family: var(--mono); font-size: 0.85rem; flex: none; }
+.buzz-row .times { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; font-size: 0.85rem; flex: none; }
 .buzz-row .times .d { color: var(--warn); }
 @keyframes pop { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
 
@@ -340,7 +365,7 @@ a { color: var(--accent-2); }
   font-size: 0.9rem;
 }
 .roster-row.sel { border-color: var(--accent-2); background: rgba(47,122,229,0.14); }
-.roster-row .score { font-family: var(--mono); font-weight: 800; min-width: 28px; text-align: right; }
+.roster-row .score { font-variant-numeric: tabular-nums; font-weight: 800; min-width: 28px; text-align: right; }
 .roster-row .nm { font-weight: 650; }
 .swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; }
 
@@ -355,7 +380,7 @@ a { color: var(--accent-2); }
   border-radius: 10px;
 }
 .team-card.sel { border-color: var(--accent-2); }
-.team-card .tscore { font-family: var(--mono); font-weight: 800; font-size: 1.25rem; min-width: 34px; text-align: right; }
+.team-card .tscore { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.25rem; min-width: 34px; text-align: right; }
 
 .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .tab {
@@ -370,7 +395,7 @@ a { color: var(--accent-2); }
 .tab.on { color: var(--ink); border-bottom-color: var(--accent); }
 
 kbd {
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   background: #0b0f14;
   border: 1px solid var(--line);
   border-bottom-width: 2px;
@@ -393,8 +418,79 @@ kbd {
 .set-row input[type="number"] { width: 92px; }
 .set-row select { width: auto; min-width: 130px; }
 
-input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+/* accent-color alone leaves the unchecked box drawn by the OS: a white
+ * square on a dark panel. Draw the whole control instead. */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0b0f14;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+input[type="checkbox"]:hover:not(:checked) { border-color: #3a4654; }
+input[type="checkbox"]::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  transform: scale(0);
+  transition: transform 0.12s ease;
+  clip-path: polygon(14% 44%, 0 60%, 39% 100%, 100% 18%, 84% 2%, 37% 68%);
+}
+input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:checked::before { transform: scale(1); }
+input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(47, 122, 229, 0.3); }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ------------------------------------------------------ recording a clip -- */
+.btn.rec { width: 100%; min-height: 52px; font-size: 1rem; font-weight: 700; }
+.btn.rec::before {
+  content: "";
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--accent); flex: none;
+}
+.btn.rec:disabled::before { background: var(--ink-faint); }
+.btn.rec.live { border-color: var(--accent); background: rgba(232,69,60,0.15); }
+.btn.rec.live::before { animation: recpulse 0.9s ease-in-out infinite; }
+@keyframes recpulse { 50% { opacity: 0.2; } }
+
+.rec-status {
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.3em;
+  margin-top: 2px;
+}
+.field > .hint { font-size: 0.78rem; color: var(--ink-faint); line-height: 1.45; }
+.field > .hint a { color: var(--accent-2); }
+
+/* ------------------------------------------------------- keyboard hints -- */
+/* Unstyled, these fall back to the browser's monospace default and render as
+ * a dark unreadable chip on a dark button. */
+kbd {
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: inherit;
+  opacity: 0.9;
+  flex: none;
+}
+/* The amber button carries dark text, so a light chip would vanish on it. */
+.btn.warn kbd { background: rgba(0, 0, 0, 0.16); border-color: rgba(0, 0, 0, 0.2); }
