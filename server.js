@@ -18,16 +18,26 @@
  */
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { WebSocketServer } = require('ws');
+const { ensureCert } = require('./tls-cert');
 
 let QRCode = null;
 try { QRCode = require('qrcode'); } catch { /* QR is optional */ }
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+/* https runs alongside http, not instead of it: phones need a secure origin
+ * before a browser will give them a microphone, but plain http stays for
+ * anyone who would rather not meet a certificate warning. HTTPS=0 turns it
+ * off entirely. */
+const HTTPS_ENABLED = process.env.HTTPS !== '0';
+const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
+const CERT_DIR = path.join(__dirname, '.certs');
 
 /* ---------------------------------------------------------------- clock -- */
 // Monotonic server clock in milliseconds. Never jumps when the OS clock does.
@@ -626,7 +636,7 @@ function serveFile(res, filePath) {
   });
 }
 
-const server = http.createServer((req, res) => {
+function handleRequest(req, res) {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   let pathname = decodeURIComponent(url.pathname);
 
@@ -663,7 +673,13 @@ const server = http.createServer((req, res) => {
 
   if (pathname === '/api/lan') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ addresses: lanAddresses(), port: PORT }));
+    res.end(JSON.stringify({
+      addresses: lanAddresses(),
+      port: PORT,
+      https: tls.on,
+      httpsPort: tls.on ? HTTPS_PORT : null,
+      httpsTrusted: tls.on ? !!tls.trusted : false,
+    }));
     return;
   }
 
@@ -674,10 +690,36 @@ const server = http.createServer((req, res) => {
   const filePath = path.join(PUBLIC_DIR, path.normalize(pathname).replace(/^(\.\.[/\\])+/, ''));
   if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); res.end('Forbidden'); return; }
   serveFile(res, filePath);
-});
+}
+
+const server = http.createServer(handleRequest);
+
+/* One certificate, read once at boot. tls.secure is what the pages ask about. */
+const tls = (() => {
+  if (!HTTPS_ENABLED) return { on: false, reason: 'HTTPS=0' };
+  const r = ensureCert(CERT_DIR, lanAddresses());
+  if (!r || r.error) return { on: false, reason: (r && r.error) || 'no certificate' };
+  return {
+    on: true, key: r.key, cert: r.cert,
+    method: r.method, trusted: r.trusted,
+    caInstalled: r.caInstalled, caRoot: r.caRoot,
+  };
+})();
+
+const secureServer = tls.on
+  ? https.createServer({ key: tls.key, cert: tls.cert }, handleRequest)
+  : null;
 
 /* ------------------------------------------------------------- websocket -- */
-const wss = new WebSocketServer({ server, perMessageDeflate: false, maxPayload: 4 * 1024 * 1024 });
+/* noServer, so one set of room logic serves both listeners: a phone on https
+ * and a laptop on http land in the same room with the same clock. */
+const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 4 * 1024 * 1024 });
+
+function acceptUpgrade(req, socket, head) {
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+}
+server.on('upgrade', acceptUpgrade);
+if (secureServer) secureServer.on('upgrade', acceptUpgrade);
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
@@ -884,5 +926,37 @@ server.listen(PORT, () => {
   line('Host console:  http://localhost:' + PORT + '/host');
   for (const a of addrs) line('Phones join:   http://' + a + ':' + PORT + '/');
   if (!addrs.length) line('No LAN address found — phones will need a tunnel or a deployed copy.');
+
+  if (tls.on) {
+    console.log('');
+    line('Secure (needed to record a buzzer on a phone):');
+    for (const a of addrs) line('               https://' + a + ':' + HTTPS_PORT + '/');
+    line('               certificate: ' + tls.method + (tls.trusted ? ' (trusted here)' : ''));
+    if (tls.caInstalled === false) {
+      // mkcert made the certificate but its CA is not in the trust store yet.
+      line('');
+      line('               mkcert\'s CA is not trusted yet. One command, needs your password:');
+      line('                 mkcert -install');
+      if (tls.caRoot) line('               For phones, install: ' + tls.caRoot + '/rootCA.pem');
+    } else if (!tls.trusted) {
+      line('               Browsers warn once per device; tap through to continue.');
+      line('               To remove the warning: brew install mkcert && mkcert -install,');
+      line('               then delete .certs/ and restart.');
+    } else if (tls.caRoot) {
+      line('               For phones, install: ' + tls.caRoot + '/rootCA.pem');
+    }
+  } else {
+    console.log('');
+    line('No https (' + tls.reason + ') — phones cannot record a buzzer sound.');
+  }
+
   console.log('\n  Keep phones and this computer on the same Wi-Fi. Ctrl+C to stop.\n');
 });
+
+if (secureServer) {
+  secureServer.on('error', (e) => {
+    console.error('  https failed to start: ' + e.message + ' (http is unaffected)');
+  });
+  secureServer.listen(HTTPS_PORT);
+  secureServer.on('close', () => { clearInterval(heartbeat); clearInterval(reaper); });
+}

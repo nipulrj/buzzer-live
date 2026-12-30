@@ -112,11 +112,23 @@
     </div>
 
     <div class="field">
-      <label for="customFile">Your own sound</label>
+      <label>Your own sound</label>
+
+      <div class="row" id="recWrap">
+        <button class="btn sm grow" id="recBtn">Record 2s</button>
+        <span class="pill grow ellipsis" id="recStatus">Shout your buzzer into the mic</span>
+      </div>
+      <span class="faint" id="recHint" style="font-size: 0.78rem;">
+        Records from this phone's microphone and stops itself at 2 seconds.
+        Never saved to the phone — it goes when you close this tab.
+      </span>
+
+      <label for="customFile" style="margin-top: 0.6rem;">Or load a file</label>
       <input class="input" type="file" id="customFile" accept="audio/*">
       <span class="faint" style="font-size: 0.78rem;">
         Stays on this phone, in this browser. Under 2MB and 8 seconds. MP3, M4A, WAV or OGG.
       </span>
+
       <div class="row" id="customRow" style="display: none;">
         <span class="pill on grow ellipsis" id="customLabel">—</span>
         <button class="btn sm" id="testCustom">Test</button>

@@ -63,19 +63,33 @@
     let host = location.host;
     const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
     let lan = [];
+    let info = {};
     try {
       const r = await fetch('/api/lan');
-      const j = await r.json();
-      lan = j.addresses || [];
-      if (isLocal && lan.length) host = lan[0] + ':' + j.port;
+      info = await r.json();
+      lan = info.addresses || [];
+      if (isLocal && lan.length) host = lan[0] + ':' + info.port;
     } catch { /* keep location.host */ }
 
-    const url = location.protocol + '//' + host + '/?r=' + room;
+    /* Hand out the https link when there is one. It is the only origin where a
+     * phone can reach its microphone, so it is the link that makes every
+     * feature work; plain http stays available underneath for anyone who would
+     * rather not meet the certificate warning. */
+    const bare = host.replace(/:\d+$/, '');
+    const httpUrl = 'http://' + bare + ':' + (info.port || location.port) + '/?r=' + room;
+    const secureUrl = info.https ? 'https://' + bare + ':' + info.httpsPort + '/?r=' + room : null;
+    const url = secureUrl || (location.protocol === 'https:' ? location.protocol + '//' + host + '/?r=' + room : httpUrl);
+
     el.joinUrl.textContent = url;
     el.joinUrl.dataset.url = url;
 
     if (isLocal && !lan.length) {
       el.lanNote.textContent = 'No network address found, so only this computer can reach the room. Connect to Wi-Fi and reload.';
+    } else if (secureUrl && !info.httpsTrusted) {
+      el.lanNote.textContent = 'First visit on each phone shows a certificate warning — tap through it. '
+        + 'Recording a buzzer only works on this link. Without recording: ' + httpUrl;
+    } else if (secureUrl) {
+      el.lanNote.textContent = 'Phones must be on the same Wi-Fi as this computer. Plain link: ' + httpUrl;
     } else if (lan.length > 1) {
       el.lanNote.textContent = 'If phones cannot reach that address, try: ' + lan.slice(1).map((a) => a + ':' + location.port).join(', ');
     } else {

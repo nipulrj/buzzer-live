@@ -128,6 +128,24 @@ Everything is pre-rendered into AudioBuffers when the player taps Join (which
 is also the user gesture iOS requires before a page may make noise), so playing
 it is a `createBufferSource` + `start()` — microseconds.
 
+### Recording one on the spot
+
+Nobody arrives at a party with a buzzer sound already on their phone, and iOS
+offers a web page no way into Voice Memos — the file picker lists Drive, Files,
+video and the photo library, none of which holds a two-second honk. So the
+player's settings have a **Record 2s** button: it captures straight from the
+microphone, stops itself at two seconds, and plays the result back.
+
+A recording is **never written to the phone**. Unlike a picked file, which goes
+to IndexedDB and survives a reboot, a recording lives only in memory and in the
+one copy sent to the host screen: close the tab and it is gone. Recording also
+clears any file already stored, so nothing can quietly reappear next time.
+
+The catch is that `getUserMedia` only exists in a secure context, and
+`http://192.168.x.x` is not one — `navigator.mediaDevices` is undefined there in
+both Safari and Chrome, so there is no permission to grant. The button disables
+itself and links to the https address instead. See below.
+
 ---
 
 ## Identity
@@ -143,6 +161,57 @@ no file, no logging. The host roster only ever displays the last four digits.
 Rooms are discarded an hour after the last person leaves. Anyone who knows the
 room code can join, which is the right trade for a party in one house; it is
 not an access control system.
+
+---
+
+## https, and why you may want it
+
+The server listens on **both** http (`PORT`, default 3000) and https
+(`HTTPS_PORT`, default 3443), serving the same rooms from the same process. A
+phone on https and a laptop on http sit in the same room with the same clock;
+the websocket follows the page, so an https page opens `wss://` and never
+trips mixed-content blocking.
+
+You only need https for one thing: **recording a buzzer on a phone**. Everything
+else works fine over plain http, which is one less thing to go wrong.
+
+A certificate is found or made at boot, best option first:
+
+| Source | Warning on phones? |
+|---|---|
+| `TLS_CERT` / `TLS_KEY` env vars | depends on your certificate |
+| `mkcert`, if installed | none, once its CA is on the device |
+| `openssl` self-signed | yes, once per device |
+
+Certificates land in `.certs/` (gitignored) and are regenerated when they
+expire or when the machine's LAN address changes. They carry the LAN IPs as
+subject alternative names, are RSA-2048, and are valid 397 days — Safari
+rejects server certificates valid much longer than that.
+
+**Self-signed is the awkward path.** Chrome shows an interstitial with
+*Advanced → Proceed*. iOS Safari shows *Show Details → visit this website*.
+Each guest does this once per device, and on an untrusted certificate iOS gives
+no padlock. It works, but it is a poor look when you are handing a phone round.
+
+**mkcert is the one to use if guests will record.** It creates a local CA that
+devices can actually trust:
+
+```bash
+brew install mkcert && mkcert -install
+```
+
+`mkcert -install` needs your password: it writes the CA into the system
+keychain, and that is the step that makes the warning go away. Creating the CA
+and issuing certificates both work without it, so the server will happily serve
+an mkcert certificate that nothing trusts yet — it checks with `security
+verify-cert` on boot and says so rather than claiming to be trusted.
+
+Then delete `.certs/` and restart. On each phone, install the CA (AirDrop or
+serve `rootCA.pem` from `mkcert -CAROOT`) and enable it under *Settings →
+General → About → Certificate Trust Settings*. After that there is no warning
+and no exception to tap through.
+
+Set `HTTPS=0` to turn https off altogether.
 
 ---
 
@@ -177,6 +246,7 @@ New-NetFirewallRule -DisplayName "Buzzer 3000" -Direction Inbound -Protocol TCP 
 
 ```
 server.js              rooms, clock sync, buzz ordering, round state machine
+tls-cert.js            finds or makes the https certificate at boot
 public/
   index.html           landing: join or host
   host.html  js/host.js   host console

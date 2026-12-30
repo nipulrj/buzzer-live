@@ -247,10 +247,18 @@ BZ.Sound = (function () {
 
   const MAX_BYTES = 2 * 1024 * 1024;
 
-  async function setCustom(file) {
-    if (!file) throw new Error('No file given.');
-    if (file.size > MAX_BYTES) throw new Error('That file is ' + (file.size / 1048576).toFixed(1) + 'MB. Keep it under 2MB.');
-    const bytes = await file.arrayBuffer();
+  /* `blob` is a File from the picker or a Blob from the recorder. Recordings
+   * pass { label, maxSeconds, slack } because MediaRecorder stops on a timer,
+   * not on a sample boundary, so a 2s capture lands a little over 2s.
+   *
+   * persist:false keeps the clip in memory only — it dies with the tab, which
+   * is what a recorded buzzer should do. It also drops anything already in
+   * IndexedDB, so a stored clip cannot quietly come back on the next visit. */
+  async function setCustom(blob, opts) {
+    const o = opts || {};
+    if (!blob) throw new Error('No file given.');
+    if (blob.size > MAX_BYTES) throw new Error('That file is ' + (blob.size / 1048576).toFixed(1) + 'MB. Keep it under 2MB.');
+    const bytes = await blob.arrayBuffer();
     if (!ctx) await unlock();
     let buffer;
     try {
@@ -258,10 +266,14 @@ BZ.Sound = (function () {
     } catch {
       throw new Error('That file could not be decoded. Try an MP3, M4A, WAV or OGG.');
     }
-    if (buffer.duration > 8) throw new Error('That clip is ' + buffer.duration.toFixed(1) + 's. Keep it under 8 seconds.');
-    const label = (file.name || 'Custom').replace(/\.[^.]+$/, '').slice(0, 24);
-    custom = { buffer, label, mime: file.type || 'audio/mpeg', bytes };
-    await idbPut('custom', { bytes, label, mime: custom.mime });
+    const maxSeconds = o.maxSeconds || 8;
+    if (buffer.duration > maxSeconds + (o.slack || 0)) {
+      throw new Error('That clip is ' + buffer.duration.toFixed(1) + 's. Keep it under ' + maxSeconds + ' seconds.');
+    }
+    const label = (o.label || blob.name || 'Custom').replace(/\.[^.]+$/, '').slice(0, 24);
+    custom = { buffer, label, mime: blob.type || 'audio/mpeg', bytes, ephemeral: o.persist === false };
+    if (o.persist === false) await idbDel('custom');
+    else await idbPut('custom', { bytes, label, mime: custom.mime });
     return custom;
   }
 
@@ -279,6 +291,86 @@ BZ.Sound = (function () {
   async function clearCustom() { custom = null; await idbDel('custom'); }
 
   function getCustom() { return custom; }
+
+  /* ----------------------------------------------------- recording a clip -- */
+  /* Nobody arrives at a party with a buzzer sound already on their phone, so
+   * the clip is recorded here rather than picked from Files.
+   *
+   * getUserMedia only exists in a secure context. Over plain http on a LAN
+   * address `navigator.mediaDevices` is undefined outright, so callers must
+   * check canRecord() and fall back to the file picker. */
+  const RECORD_MS = 2000;
+
+  function canRecord() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
+              typeof MediaRecorder !== 'undefined');
+  }
+
+  /* Safari only produces audio/mp4; Chrome and Firefox prefer webm/opus. Asking
+   * for an unsupported type throws, so pick one the browser admits to. */
+  function recorderMime() {
+    if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+    for (const m of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']) {
+      if (MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return '';
+  }
+
+  /* Must be called straight out of a tap: Safari ties the mic prompt to the
+   * gesture, and an await before this would break that chain. */
+  async function recordClip(ms, onTick) {
+    if (!canRecord()) {
+      throw new Error('This page cannot reach the microphone. Open it over https, or pick a file instead.');
+    }
+    const limit = Math.max(300, Math.min(ms || RECORD_MS, 8000));
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+      });
+    } catch (e) {
+      const name = e && e.name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        throw new Error('Microphone blocked. Allow it for this site, then try again.');
+      }
+      if (name === 'NotFoundError') throw new Error('No microphone on this device.');
+      throw new Error('Could not open the microphone.');
+    }
+
+    const mime = recorderMime();
+    let rec;
+    try {
+      rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      throw new Error('This browser cannot record audio.');
+    }
+
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((res) => { rec.onstop = res; });
+
+    let ticker = null;
+    try {
+      rec.start();
+      const began = performance.now();
+      if (onTick) {
+        onTick(0, limit);
+        ticker = setInterval(() => onTick(Math.min(limit, performance.now() - began), limit), 100);
+      }
+      await new Promise((res) => setTimeout(res, limit));
+      if (rec.state !== 'inactive') rec.stop();
+      await stopped;
+    } finally {
+      if (ticker) clearInterval(ticker);
+      // Releases the mic and clears the browser's recording indicator.
+      stream.getTracks().forEach((t) => t.stop());
+    }
+
+    if (!chunks.length) throw new Error('Nothing was recorded.');
+    return new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
+  }
 
   /* Base64 for shipping a custom clip to the host screen, if the player opts in. */
   function customBase64() {
@@ -305,6 +397,7 @@ BZ.Sound = (function () {
   return {
     DEFAULTS, unlock, unlocked, play, playDefault, playBuffer,
     setCustom, loadCustom, clearCustom, getCustom, customBase64, decodeBase64,
+    canRecord, recordClip, RECORD_MS,
     ctx: () => ctx,
   };
 })();

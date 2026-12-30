@@ -23,6 +23,7 @@
     teamSection: $('teamSection'), teamGrid: $('teamGrid'),
     soundList: $('soundList'), customFile: $('customFile'), customRow: $('customRow'),
     customLabel: $('customLabel'), testCustom: $('testCustom'), dropCustom: $('dropCustom'),
+    recWrap: $('recWrap'), recBtn: $('recBtn'), recStatus: $('recStatus'), recHint: $('recHint'),
     shareSound: $('shareSound'), vibrateOn: $('vibrateOn'), leaveBtn: $('leaveBtn'),
     toast: $('toast'),
   };
@@ -485,24 +486,105 @@
     }
   }
 
+  /* Shared by the recorder and the file picker: a clip is a clip once stored. */
+  function adoptCustom(c, played) {
+    el.customRow.style.display = 'flex';
+    el.customLabel.textContent = c.label;
+    sound = { kind: 'custom', label: c.label, buffer: c.buffer, mime: c.mime };
+    // An ephemeral recording leaves no pointer behind: there would be nothing
+    // for it to point at next time the page loads.
+    if (c.ephemeral) LS.set('sound', JSON.stringify({ kind: 'default', id: 'classic' }));
+    else LS.set('sound', JSON.stringify({ kind: 'custom', id: 'custom' }));
+    if (!played) BZ.Sound.play(sound, 1);
+    pushSound();
+    renderSounds();
+  }
+
   el.customFile.addEventListener('change', async () => {
     const f = el.customFile.files && el.customFile.files[0];
     if (!f) return;
     try {
       await BZ.Sound.unlock();
       const c = await BZ.Sound.setCustom(f);
-      el.customRow.style.display = 'flex';
-      el.customLabel.textContent = c.label;
-      sound = { kind: 'custom', label: c.label, buffer: c.buffer, mime: c.mime };
-      LS.set('sound', JSON.stringify({ kind: 'custom', id: 'custom' }));
-      BZ.Sound.play(sound, 1);
-      pushSound();
-      renderSounds();
+      adoptCustom(c);
       say('Saved to this phone.');
     } catch (e) {
       say(e.message || 'Could not load that file.', true);
     }
     el.customFile.value = '';
+  });
+
+  /* ------------------------------------------------------ record a clip -- */
+  /* The mic needs a secure context. Phones reach the host over plain http on a
+   * LAN address, where navigator.mediaDevices does not exist at all, so say so
+   * plainly and leave the file picker as the way in. */
+  let recording = false;
+
+  async function recordingUnavailable() {
+    el.recBtn.disabled = true;
+    el.recStatus.textContent = 'Not available on this connection';
+
+    if (window.isSecureContext) {
+      el.recHint.textContent = 'This browser cannot reach a microphone. Load a file instead.';
+      return;
+    }
+
+    /* Plain http, so there is no microphone to ask for. The server may be
+     * serving the same rooms over https — if so, point at it rather than
+     * leaving a dead button and no explanation. */
+    el.recHint.textContent = 'Recording needs an https page; this one is plain http. Load a file instead.';
+    try {
+      const info = await (await fetch('/api/lan')).json();
+      if (!info.https) return;
+      const bare = location.hostname;
+      const secure = 'https://' + bare + ':' + info.httpsPort + '/?r=' + encodeURIComponent(room);
+      el.recHint.textContent = 'Recording needs a secure page. ';
+      const a = document.createElement('a');
+      a.href = secure;
+      a.textContent = 'Reopen over https';
+      el.recHint.appendChild(a);
+      el.recHint.appendChild(document.createTextNode(
+        info.httpsTrusted ? ' to record.' : ' to record — you will have to tap through a certificate warning once.'
+      ));
+    } catch { /* keep the plain message */ }
+  }
+
+  if (!BZ.Sound.canRecord()) recordingUnavailable();
+
+  el.recBtn.addEventListener('click', async () => {
+    if (recording) return;
+    if (!BZ.Sound.canRecord()) { recordingUnavailable(); return; }
+
+    recording = true;
+    el.recBtn.disabled = true;
+    el.recStatus.textContent = 'Starting…';
+
+    try {
+      // Called first, with nothing awaited before it: Safari grants the mic
+      // only while the tap that asked for it is still the active gesture.
+      const blob = await BZ.Sound.recordClip(BZ.Sound.RECORD_MS, (done, total) => {
+        el.recStatus.textContent = 'Recording ' + (done / 1000).toFixed(1) + 's / ' + (total / 1000).toFixed(1) + 's';
+      });
+
+      el.recStatus.textContent = 'Saving…';
+      const c = await BZ.Sound.setCustom(blob, {
+        label: 'My recording',
+        maxSeconds: BZ.Sound.RECORD_MS / 1000,
+        slack: 0.5,
+        persist: false,
+      });
+
+      adoptCustom(c, true);
+      el.recStatus.textContent = 'Ready — ' + c.buffer.duration.toFixed(1) + 's, this session only';
+      BZ.Sound.playBuffer(c.buffer, 1);
+      say('Recorded. It stays on this phone until you close the tab.');
+    } catch (e) {
+      el.recStatus.textContent = 'Tap to try again';
+      say(e.message || 'Could not record.', true);
+    } finally {
+      recording = false;
+      el.recBtn.disabled = !BZ.Sound.canRecord();
+    }
   });
 
   el.testCustom.addEventListener('click', async () => {
